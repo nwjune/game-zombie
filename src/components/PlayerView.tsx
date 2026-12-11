@@ -381,7 +381,7 @@ export function PlayerView() {
                 {me.isInitialZombie ? 'ZOMBIE' : 'HUMAN'}
               </div>
               <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10, fontSize: 14 }}>
-                <span>남은 치료제: <strong className="mono">{me.isInitialZombie ? '사용불가' : `${me.curesLeft}개`}</strong></span>
+                <span>남은 치료제: <strong className="mono">{me.curesLeft}개</strong></span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
                 감염 여부와 승점은 게임 종료 시 공개됩니다.

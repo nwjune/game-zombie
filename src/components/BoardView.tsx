@@ -3,6 +3,7 @@ import {
   Activity,
   Award,
   Biohazard,
+  HeartPulse,
   Maximize2,
   Minimize2,
   QrCode,
@@ -12,6 +13,7 @@ import {
   VolumeX,
   Wifi,
 } from 'lucide-react';
+import type { CureRecord, TouchRecord } from '../../shared/zombieTypes';
 import { useZombieSocket } from '../hooks/useZombieSocket';
 import { playSoundCue } from '../utils/sound';
 import { BloodDrips, BloodSplatter, BloodyHandprint, ClawMarks, HorrorBackdrop, ScenePanel } from './Gore';
@@ -32,9 +34,159 @@ function formatDurationKo(sec: number): string {
   return `${rem}초`;
 }
 
+function TouchHistorySection({
+  title,
+  allTouches,
+  maxRound,
+  selectedRound,
+  onSelectRound,
+}: {
+  title: string;
+  allTouches: TouchRecord[];
+  maxRound: number;
+  selectedRound: 'all' | number;
+  onSelectRound: (value: 'all' | number) => void;
+}) {
+  const effectiveRound =
+    selectedRound !== 'all' && selectedRound > maxRound ? 'all' : selectedRound;
+  const roundNumbers = Array.from({ length: maxRound }, (_, i) => i + 1);
+  const filteredTouches =
+    effectiveRound === 'all'
+      ? allTouches
+      : allTouches.filter((t) => t.round === effectiveRound);
+
+  return (
+    <section className="card" style={{ padding: 20 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+          marginBottom: 12,
+        }}
+      >
+        <h3 style={{ margin: 0, fontSize: 18 }}>{title}</h3>
+        <span className="badge badge-info">총 {allTouches.length}건 성사</span>
+      </div>
+
+      {roundNumbers.length > 0 && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+          <button
+            type="button"
+            className={effectiveRound === 'all' ? 'btn btn-primary' : 'btn btn-secondary'}
+            style={{ padding: '5px 10px', fontSize: 12 }}
+            onClick={() => onSelectRound('all')}
+          >
+            전체 ({allTouches.length})
+          </button>
+          {roundNumbers.map((r) => {
+            const count = allTouches.filter((t) => t.round === r).length;
+            const active = effectiveRound === r;
+            return (
+              <button
+                key={r}
+                type="button"
+                className={active ? 'btn btn-primary' : 'btn btn-secondary'}
+                style={{ padding: '5px 10px', fontSize: 12 }}
+                onClick={() => onSelectRound(r)}
+              >
+                R{r} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {filteredTouches.length === 0 ? (
+        <div className="card-subtle" style={{ padding: 32, textAlign: 'center', color: 'var(--muted)' }}>
+          {effectiveRound === 'all'
+            ? '아직 성사된 터치 기록이 없습니다. 서로 4자리 코드를 교환하세요!'
+            : `${effectiveRound}라운드에 성사된 터치 기록이 없습니다.`}
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
+          {[...filteredTouches].reverse().map((t) => (
+            <div
+              key={t.id}
+              className="card-subtle"
+              style={{
+                padding: '10px 14px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 16 }}>
+                <span className="badge badge-muted">R{t.round}</span>
+                <span>
+                  {t.aName} <span style={{ color: '#e0343b', margin: '0 6px' }}>✋</span> {t.bName}
+                </span>
+              </div>
+              <span className="badge badge-muted">접촉 확인</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function CureUsageSection({ cureRecords }: { cureRecords: CureRecord[] }) {
+  return (
+    <section className="card" style={{ padding: 20 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 10,
+          marginBottom: 12,
+        }}
+      >
+        <h3 style={{ margin: 0, fontSize: 18, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <HeartPulse size={18} color="#5cb87a" /> 치료제 사용 현황
+        </h3>
+        <span className="badge badge-human">{cureRecords.length}건 사용</span>
+      </div>
+      {cureRecords.length === 0 ? (
+        <div className="card-subtle" style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
+          아직 치료제를 사용한 참가자가 없습니다.
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 8, maxHeight: 220, overflowY: 'auto' }}>
+          {[...cureRecords].reverse().map((c) => (
+            <div
+              key={c.id}
+              className="card-subtle"
+              style={{
+                padding: '9px 14px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+                borderColor: 'rgba(92,184,122,0.38)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 15 }}>
+                <span className="badge badge-muted">R{c.round}</span>
+                <span>{c.playerName}</span>
+              </div>
+              <span className="badge badge-human">치료제 사용</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function BoardView() {
   const [muted, setMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [selectedTouchRound, setSelectedTouchRound] = useState<'all' | number>('all');
 
   const { connected, boardState, networkInfo } = useZombieSocket({
     onOpen: (send) => {
@@ -460,73 +612,80 @@ export function BoardView() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 20 }}>
-            {/* 실시간 공개 터치 피드 */}
-              <section className="card" style={{ padding: 20 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <h3 style={{ margin: 0, fontSize: 18 }}>실시간 공개 터치 기록 (R{round})</h3>
-                  <span className="badge badge-info">{boardState.currentRoundTouches.length}건 성사</span>
-                </div>
-                {boardState.currentRoundTouches.length === 0 ? (
-                  <div className="card-subtle" style={{ padding: 36, textAlign: 'center', color: 'var(--muted)' }}>
-                    아직 이번 라운드에서 성사된 터치가 없습니다. 서로 4자리 코드를 교환하세요!
-                  </div>
-                ) : (
-                  <div style={{ display: 'grid', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
-                    {[...boardState.currentRoundTouches].reverse().map((t) => (
-                      <div
-                        key={t.id}
-                        className="card-subtle"
-                        style={{
-                          padding: '10px 14px',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, fontSize: 16 }}>
-                          {t.aName} <span style={{ color: '#e0343b', margin: '0 6px' }}>✋</span> {t.bName}
-                        </div>
-                        <span className="badge badge-muted">접촉 확인</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: 20, alignItems: 'start' }}>
+            {/* 라운드별 공개 터치 기록 (이전 라운드 포함) */}
+            <TouchHistorySection
+              title="공개 터치 기록 (전체 라운드)"
+              allTouches={boardState.allTouches}
+              maxRound={Math.max(round, ...boardState.allTouches.map((t) => t.round), 1)}
+              selectedRound={selectedTouchRound}
+              onSelectRound={setSelectedTouchRound}
+            />
+
+            <div style={{ display: 'grid', gap: 20 }}>
+              {/* 치료제 사용 현황 */}
+              <CureUsageSection cureRecords={boardState.cureRecords} />
 
               {/* 참가자별 이번 라운드 터치 횟수 */}
               <section className="card" style={{ padding: 20 }}>
-                <h3 style={{ margin: '0 0 14px', fontSize: 18 }}>참가자 터치 현황</h3>
+                <h3 style={{ margin: '0 0 14px', fontSize: 18 }}>참가자 터치 현황 (R{round})</h3>
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
                     gap: 8,
-                    maxHeight: 340,
+                    maxHeight: 280,
                     overflowY: 'auto',
                   }}
                 >
                   {players.map((p) => {
                     const metMin = p.touchesThisRound >= config.minTouchesPerRound;
+                    const usedCure = p.usedCureCount > 0;
                     return (
                       <div
                         key={p.id}
                         className="card-subtle"
                         style={{
                           padding: '8px 10px',
-                          borderColor: metMin ? 'rgba(92,184,122,0.4)' : 'rgba(217,130,43,0.35)',
+                          borderColor: usedCure
+                            ? 'rgba(92,184,122,0.55)'
+                            : metMin
+                              ? 'rgba(92,184,122,0.4)'
+                              : 'rgba(217,130,43,0.35)',
                         }}
                       >
-                        <div
-                          style={{
-                            fontWeight: 700,
-                            fontSize: 13,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {p.name}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                          <div
+                            style={{
+                              fontWeight: 700,
+                              fontSize: 13,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {p.name}
+                          </div>
+                          {usedCure && (
+                            <span
+                              title="치료제 사용"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 2,
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: '#9fdcb0',
+                                background: 'rgba(92,184,122,0.18)',
+                                border: '1px solid rgba(92,184,122,0.45)',
+                                borderRadius: 4,
+                                padding: '1px 4px',
+                                flexShrink: 0,
+                              }}
+                            >
+                              <HeartPulse size={10} /> 치료
+                            </span>
+                          )}
                         </div>
                         <div
                           className="mono"
@@ -543,6 +702,7 @@ export function BoardView() {
                   })}
                 </div>
               </section>
+            </div>
           </div>
         </div>
       )}
@@ -638,6 +798,18 @@ export function BoardView() {
                 ))}
               </div>
             </section>
+          </div>
+
+          {/* 라운드별 공개 터치 기록 & 치료제 사용 현황 */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: 20, alignItems: 'start' }}>
+            <TouchHistorySection
+              title="라운드별 공개 터치 기록"
+              allTouches={boardState.allTouches}
+              maxRound={Math.max(round, ...boardState.allTouches.map((t) => t.round), config.totalRounds)}
+              selectedRound={selectedTouchRound}
+              onSelectRound={setSelectedTouchRound}
+            />
+            <CureUsageSection cureRecords={boardState.cureRecords} />
           </div>
 
           {/* 감염 전파 경로 */}
