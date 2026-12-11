@@ -60,7 +60,7 @@ interface SerializedSnapshot {
   timerRemainingSec: number;
   timerPaused: boolean;
   players: InternalPlayer[];
-  roundStartRoles: Array<[string, PlayerRole]>;
+  roundStartRoles?: Array<[string, PlayerRole]>;
   confirmedCounts: LiveCounts | null;
   roundSummaries: RoundPublicSummary[];
   touches: TouchRecord[];
@@ -96,7 +96,6 @@ export class ZombieGameEngine {
   private timerRemainingSec = 0;
   private timerPaused = false;
   private players: Map<string, InternalPlayer> = new Map();
-  private roundStartRoles: Map<string, PlayerRole> = new Map();
   private confirmedCounts: LiveCounts | null = null;
   private roundSummaries: RoundPublicSummary[] = [];
   private touches: TouchRecord[] = [];
@@ -309,7 +308,6 @@ export class ZombieGameEngine {
     this.roundSummaries = [];
     this.infectionHistory = [];
     this.winners = null;
-    this.roundStartRoles.clear();
     this.currentRoundNewlyInfectedCount = 0;
     this.currentRoundCuredCount = 0;
 
@@ -329,7 +327,6 @@ export class ZombieGameEngine {
       p.infectedAt = null;
       p.cureDeadlineAt = null;
 
-      this.roundStartRoles.set(p.id, p.role);
       if (isZombie) {
         this.infectionHistory.push({
           round: 0,
@@ -513,15 +510,12 @@ export class ZombieGameEngine {
     b.touchedPartnerIds.push(a.id);
     b.touchedPartnerNames.push(a.name);
 
-    const aRole = this.roundStartRoles.get(a.id) ?? a.role;
-    const bRole = this.roundStartRoles.get(b.id) ?? b.role;
-
-    if (aRole === 'human' && bRole === 'human') {
+    if (a.role === 'human' && b.role === 'human') {
       a.score += 1;
       b.score += 1;
-    } else if (aRole === 'zombie' && bRole === 'human') {
+    } else if (a.role === 'zombie' && b.role === 'human') {
       this.infectByTouch(a, b, now);
-    } else if (aRole === 'human' && bRole === 'zombie') {
+    } else if (a.role === 'human' && b.role === 'zombie') {
       this.infectByTouch(b, a, now);
     }
 
@@ -582,11 +576,12 @@ export class ZombieGameEngine {
       timestamp: now,
     });
 
-    // 최초 숙주 좀비는 치료제를 소모해도 인간으로 돌아가지 않으며, 감염 후 제한 시간 내 사용한 경우에만 조용히 회복시킨다.
+    // 최초 숙주 좀비는 치료제를 소모해도 인간으로 돌아가지 않으며, 이번 라운드 감염 후 제한 시간 내 사용한 경우에만 조용히 회복시킨다.
     const canActuallyCure =
       !p.isInitialZombie &&
       p.role === 'zombie' &&
       p.infectedReason === 'touch' &&
+      p.infectedRound === this.round &&
       p.cureDeadlineAt !== null &&
       now <= p.cureDeadlineAt;
 
@@ -596,7 +591,6 @@ export class ZombieGameEngine {
       p.infectedReason = null;
       p.infectedAt = null;
       p.cureDeadlineAt = null;
-      this.roundStartRoles.set(p.id, 'human');
 
       const edge = [...this.infectionHistory]
         .reverse()
@@ -616,12 +610,10 @@ export class ZombieGameEngine {
 
     const allPlayers = Array.from(this.players.values());
     for (const p of allPlayers) {
-      const startRole = this.roundStartRoles.get(p.id) ?? p.role;
-      if (
-        startRole === 'human' &&
-        p.role === 'human' &&
-        p.touchesThisRound < this.config.minTouchesPerRound
-      ) {
+      // 라운드가 종료되면 이전 라운드 감염에 대한 치료 기회는 마감된다.
+      p.cureDeadlineAt = null;
+
+      if (p.role === 'human' && p.touchesThisRound < this.config.minTouchesPerRound) {
         p.role = 'zombie';
         p.infectedRound = this.round;
         p.infectedReason = 'no_touch';
@@ -662,11 +654,9 @@ export class ZombieGameEngine {
     this.round += 1;
     this.currentRoundNewlyInfectedCount = 0;
     this.currentRoundCuredCount = 0;
-    this.roundStartRoles.clear();
 
     for (const p of allPlayers) {
       p.touchesThisRound = 0;
-      this.roundStartRoles.set(p.id, p.role);
     }
 
     this.phase = 'ROUND_ACTIVE';
@@ -776,7 +766,6 @@ export class ZombieGameEngine {
     this.round = 0;
     this.timerRemainingSec = 0;
     this.timerPaused = false;
-    this.roundStartRoles.clear();
     this.confirmedCounts = null;
     this.roundSummaries = [];
     this.touches = [];
@@ -965,7 +954,6 @@ export class ZombieGameEngine {
       timerRemainingSec: this.timerRemainingSec,
       timerPaused: this.timerPaused,
       players: Array.from(this.players.values()),
-      roundStartRoles: Array.from(this.roundStartRoles.entries()),
       confirmedCounts: this.confirmedCounts,
       roundSummaries: this.roundSummaries,
       touches: this.touches,
@@ -1003,7 +991,6 @@ export class ZombieGameEngine {
           },
         ])
       );
-      this.roundStartRoles = new Map(data.roundStartRoles || []);
       this.confirmedCounts = data.confirmedCounts ?? null;
       this.roundSummaries = data.roundSummaries ?? [];
       this.touches = data.touches ?? [];
