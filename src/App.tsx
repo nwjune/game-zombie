@@ -78,7 +78,7 @@ function LandingPage() {
           </div>
           <div className="card-subtle" style={{ padding: 14 }}>
             <strong style={{ color: '#e8b25c', display: 'block', marginBottom: 4 }}>3. 개별 치료 타임</strong>
-            감염이 의심된다면 터치 후 제한 시간 안에 라운드 중 언제든 치료제를 사용해 회복할 수 있습니다.
+            감염이 의심된다면 터치 후 제한 시간 안에 해당 라운드가 끝나기 전까지 치료제를 사용해 회복할 수 있습니다.
           </div>
         </div>
       </section>
