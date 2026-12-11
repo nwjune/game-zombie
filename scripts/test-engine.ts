@@ -120,8 +120,21 @@ function runTests() {
     '라운드 종료 전까지 전체 확정 인원 수는 변하지 않아야 합니다'
   );
 
-  // 건강한 인간 h3도 의심으로 치료제 사용 가능(소모만 됨), 최초 좀비 z1은 거부
-  assert.equal(engine.useCure(z1.id, t0 + 120_000).ok, false, '최초 좀비는 치료제를 사용할 수 없습니다');
+  // 건강한 인간 h3 및 최초 좀비 z1 모두 블러핑/소모용으로 치료제 사용 가능(1 -> 0 차감, 최초 좀비는 인간 회복 불가)
+  assert.equal(engine.useCure(z1.id, t0 + 120_000).ok, true, '최초 좀비도 치료제를 소모할 수 있어야 합니다');
+  assert.equal(engine.getPlayerView(z1.id).me!.curesLeft, 0, '최초 좀비의 치료제 수량이 1에서 0으로 줄어들어야 합니다');
+  assert.equal(getHostPlayer(z1.id).role, 'zombie', '최초 좀비는 치료제를 사용해도 좀비로 유지되어야 합니다');
+  assert.equal(engine.useCure(z1.id, t0 + 125_000).ok, false, '최초 좀비도 치료제가 0개면 다시 사용할 수 없습니다');
+  assert.ok(
+    engine.getBoardView().cureRecords.some((c) => c.playerId === z1.id),
+    '전광판 치료제 사용 기록에 최초 좀비의 사용 내역이 표시되어야 합니다'
+  );
+  assert.equal(
+    engine.getBoardView().players.find((p) => p.id === z1.id)?.usedCureCount,
+    1,
+    '전광판 참가자 요약에도 치료 사용 횟수가 반영되어야 합니다'
+  );
+
   assert.equal(engine.useCure(h3.id, t0 + 120_000).ok, true, '건강한 인간도 치료제 사용 자체는 가능해야 합니다');
   assert.equal(engine.getPlayerView(h3.id).me!.curesLeft, 0);
   assert.equal(getHostPlayer(h3.id).role, 'human');
@@ -146,12 +159,14 @@ function runTests() {
     '1라운드 종료 후 2라운드 시작 시 확정 인원이 공개되어야 합니다 (h1, h2, h3, h4 생존)'
   );
 
-  // 스냅샷 직렬화/복원 검증
+  // 스냅샷 직렬화/복원 검증 (치료 기록 및 전체 터치 이력 포함)
   const exported = engine.exportSnapshot();
   const restored = new ZombieGameEngine();
   assert.equal(restored.importSnapshot(exported), true);
   assert.equal(restored.getPlayerCount(), 30);
   assert.deepEqual(restored.getBoardView().liveCounts, { humanCount: 4, zombieCount: 26 });
+  assert.equal(restored.getBoardView().cureRecords.length, 3);
+  assert.ok(restored.getBoardView().allTouches.some((t) => t.round === 1));
 
   // 9. 2라운드: 이전 라운드 감염자 전염 & 개별 5분 제한 시간 경과/이내 판정 검증
   // h5는 1R에 감염됨 -> 2R에 h1을 터치하면 h1 감염 (다음 라운드부터 전염)
@@ -198,6 +213,9 @@ function runTests() {
 
   engine.advancePhase(); // R3 active (생존: h1, h2, h3, h4, h6 = 5명)
   assert.deepEqual(engine.getBoardView().liveCounts, { humanCount: 5, zombieCount: 25 });
+  const r3Board = engine.getBoardView();
+  assert.ok(r3Board.allTouches.some((t) => t.round === 1), '3라운드에서도 1라운드 터치 기록이 유지되어야 합니다');
+  assert.ok(r3Board.allTouches.some((t) => t.round === 2), '3라운드에서도 2라운드 터치 기록이 유지되어야 합니다');
 
   // 10. 3라운드 진행 및 GAME_OVER 최종 정체·승점 일괄 공개 검증
   const r3a = engine.requestTouch(h1.id, getTouchCode(h3.id), t0 + 700_000);
