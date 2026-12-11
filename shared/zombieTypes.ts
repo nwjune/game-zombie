@@ -29,6 +29,14 @@ export interface TouchRecord {
   timestamp: number;
 }
 
+export interface CureRecord {
+  id: string;
+  round: number;
+  playerId: string;
+  playerName: string;
+  timestamp: number;
+}
+
 export interface PendingTouchRequest {
   id: string;
   fromId: string;
@@ -78,6 +86,7 @@ export interface PublicPlayerSummary {
   isBot: boolean;
   touchesThisRound: number;
   totalTouches: number;
+  usedCureCount: number;
   joinedAt: number;
 }
 
@@ -87,7 +96,6 @@ export interface FinalPlayerSummary extends PublicPlayerSummary {
   score: number;
   infectCount: number;
   curesLeft: number;
-  usedCureCount: number;
   infectedRound: number | null;
   infectedReason: InfectionReason | null;
 }
@@ -107,6 +115,8 @@ export interface BoardState {
   liveCounts: LiveCounts | null;
   roundSummaries: RoundPublicSummary[];
   currentRoundTouches: TouchRecord[];
+  allTouches: TouchRecord[];
+  cureRecords: CureRecord[];
   totalTouches: number;
   winners: WinnerResult | null;
   finalPlayers: FinalPlayerSummary[] | null;
