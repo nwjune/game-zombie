@@ -323,7 +323,7 @@ export function PlayerView() {
             <div>• 라운드당 <strong>{config.minTouchesPerRound}~{config.maxTouchesPerRound}회</strong> 터치 (중복 상대 불가)</div>
             <div>• <strong>인간 + 인간</strong>: 양측 승점 +1점 (게임 종료 시 공개)</div>
             <div>• <strong>인간 + 좀비</strong>: 감염 여부는 게임 종료까지 비밀</div>
-            <div>• 치료제 <strong>{config.initialCures}개</strong>: 터치 후 {formatDurationKo(config.cureWindowSec)} 안에 라운드 중 언제든 사용 가능</div>
+            <div>• 치료제 <strong>{config.initialCures}개</strong>: 터치 후 {formatDurationKo(config.cureWindowSec)} 이내(해당 라운드 종료 전까지) 사용 가능</div>
           </div>
           <button
             type="button"
@@ -540,8 +540,8 @@ export function PlayerView() {
               <span className="badge badge-warn">남은 수량 {me.curesLeft}개</span>
             </div>
             <p style={{ margin: '0 0 12px', fontSize: 13, color: '#c9bcae', lineHeight: 1.5 }}>
-              감염이 의심된다면 터치 후 <strong style={{ color: '#e3d9cb' }}>{formatDurationKo(config.cureWindowSec)}</strong> 안에
-              라운드 중 언제든 치료제를 사용하세요. (감염·회복 여부는 게임 종료 시 공개)
+              감염이 의심된다면 터치 후 <strong style={{ color: '#e3d9cb' }}>{formatDurationKo(config.cureWindowSec)}</strong> 이내이자{' '}
+              <strong style={{ color: '#e3d9cb' }}>이번 라운드 종료 전</strong>까지 치료제를 사용하세요. (감염·회복 여부는 게임 종료 시 공개)
             </p>
             {me.curesLeft > 0 ? (
               <button
