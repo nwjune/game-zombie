@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+/tools/
+*.log
+.DS_Store
+agy-mafia-game-main/
+agy-mafia-game-main.zip
+.archify/
+*.zip
