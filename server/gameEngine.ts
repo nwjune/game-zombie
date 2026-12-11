@@ -1,5 +1,6 @@
 import type {
   BoardState,
+  CureRecord,
   FinalPlayerSummary,
   GameConfig,
   GamePhase,
@@ -63,6 +64,7 @@ interface SerializedSnapshot {
   confirmedCounts: LiveCounts | null;
   roundSummaries: RoundPublicSummary[];
   touches: TouchRecord[];
+  cureRecords?: CureRecord[];
   infectionHistory: InfectionEdge[];
   winners: WinnerResult | null;
   announceBanner: string | null;
@@ -98,6 +100,7 @@ export class ZombieGameEngine {
   private confirmedCounts: LiveCounts | null = null;
   private roundSummaries: RoundPublicSummary[] = [];
   private touches: TouchRecord[] = [];
+  private cureRecords: CureRecord[] = [];
   private pendingRequests: PendingTouchRequest[] = [];
   private infectionHistory: InfectionEdge[] = [];
   private winners: WinnerResult | null = null;
@@ -301,6 +304,7 @@ export class ZombieGameEngine {
     const initialZombieSet = new Set(shuffled.slice(0, zombieCount).map((p) => p.id));
 
     this.touches = [];
+    this.cureRecords = [];
     this.pendingRequests = [];
     this.roundSummaries = [];
     this.infectionHistory = [];
@@ -564,18 +568,23 @@ export class ZombieGameEngine {
     if (!p) {
       return { ok: false, error: '참가자를 찾을 수 없습니다.' };
     }
-    if (p.isInitialZombie) {
-      return { ok: false, error: '최초 숙주 좀비는 치료제를 사용할 수 없습니다.' };
-    }
     if (p.curesLeft <= 0) {
       return { ok: false, error: '남은 치료제가 없습니다.' };
     }
 
     p.curesLeft -= 1;
     p.usedCureCount += 1;
+    this.cureRecords.push({
+      id: this.genId('cure'),
+      round: this.round,
+      playerId: p.id,
+      playerName: p.name,
+      timestamp: now,
+    });
 
-    // 좀비와 터치한 직후 개별 제한 시간(cureWindowSec) 안에 사용한 경우에만 조용히 회복시킨다.
+    // 최초 숙주 좀비는 치료제를 소모해도 인간으로 돌아가지 않으며, 감염 후 제한 시간 내 사용한 경우에만 조용히 회복시킨다.
     const canActuallyCure =
+      !p.isInitialZombie &&
       p.role === 'zombie' &&
       p.infectedReason === 'touch' &&
       p.cureDeadlineAt !== null &&
@@ -771,6 +780,7 @@ export class ZombieGameEngine {
     this.confirmedCounts = null;
     this.roundSummaries = [];
     this.touches = [];
+    this.cureRecords = [];
     this.pendingRequests = [];
     this.infectionHistory = [];
     this.winners = null;
@@ -847,6 +857,7 @@ export class ZombieGameEngine {
         isBot: p.isBot,
         touchesThisRound: p.touchesThisRound,
         totalTouches: p.touchedPartnerIds.length,
+        usedCureCount: p.usedCureCount,
         joinedAt: p.joinedAt,
       }));
   }
@@ -885,6 +896,8 @@ export class ZombieGameEngine {
       liveCounts: this.confirmedCounts ? { ...this.confirmedCounts } : null,
       roundSummaries: [...this.roundSummaries],
       currentRoundTouches: this.touches.filter((t) => t.round === this.round),
+      allTouches: [...this.touches],
+      cureRecords: [...this.cureRecords],
       totalTouches: this.touches.length,
       winners: this.winners,
       finalPlayers: isGameOver ? this.toFinalPlayers() : null,
@@ -956,6 +969,7 @@ export class ZombieGameEngine {
       confirmedCounts: this.confirmedCounts,
       roundSummaries: this.roundSummaries,
       touches: this.touches,
+      cureRecords: this.cureRecords,
       infectionHistory: this.infectionHistory,
       winners: this.winners,
       announceBanner: this.announceBanner,
@@ -993,6 +1007,7 @@ export class ZombieGameEngine {
       this.confirmedCounts = data.confirmedCounts ?? null;
       this.roundSummaries = data.roundSummaries ?? [];
       this.touches = data.touches ?? [];
+      this.cureRecords = data.cureRecords ?? [];
       this.pendingRequests = [];
       this.infectionHistory = data.infectionHistory ?? [];
       this.winners = data.winners ?? null;
